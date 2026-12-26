@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bone: #e4e2dd;
+  --color-ink: #0e0e0c;
+  --color-vermilion: #ff4a1c;
+  --color-stone: #5f5c57;
+
+  --font-sans: var(--font-inter), "Helvetica Neue", Arial, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fill: fill linear both;
+
+  --animate-drop: drop 1.8s var(--ease-out-expo) infinite;
+
+  /* One arrow falls out of the bottom while its twin follows it in from the top. */
+  @keyframes drop {
+    0%,
+    25% {
+      transform: translateY(0);
+    }
+    100% {
+      transform: translateY(24px);
+    }
+  }
+
+  @keyframes fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-bone);
+    color: var(--color-ink);
+    scrollbar-width: none;
+  }
+
+  ::selection {
+    background: var(--color-vermilion);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
+}
+
+@utility px-gutter {
+  padding-inline: clamp(1.25rem, 3.5vw, 3.5rem);
+}
