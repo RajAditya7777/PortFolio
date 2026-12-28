@@ -1,9 +1,13 @@
-type RollLinkProps = React.ComponentProps<"a"> & { label: string };
+import { SiteLink } from "../page-turn";
+
+type RollLinkProps = Omit<React.ComponentProps<"a">, "href"> & { label: string; href: string };
 
 /** A text link whose letters roll over one after another on hover. */
-export function RollLink({ label, className = "", ...props }: RollLinkProps) {
+export function RollLink({ label, href, className = "", ...props }: RollLinkProps) {
+  const Tag = /^[#/]/.test(href) ? SiteLink : "a";
+
   return (
-    <a {...props} className={`group/link relative block w-fit py-[0.14em] whitespace-nowrap ${className}`}>
+    <Tag {...props} href={href} className={`group/link relative block w-fit py-[0.14em] whitespace-nowrap ${className}`}>
       <span className="sr-only">{label}</span>
       <span aria-hidden className="block overflow-hidden leading-[1.2]">
         {[...label].map((letter, index) => (
@@ -17,6 +21,6 @@ export function RollLink({ label, className = "", ...props }: RollLinkProps) {
           </span>
         ))}
       </span>
-    </a>
+    </Tag>
   );
 }

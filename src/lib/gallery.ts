@@ -31,21 +31,23 @@ const COLUMNS = 48;
 const ROWS = 10;
 /** Vertical centre of the row, as a share of the height below the middle. */
 const DROP = 0.065;
+/** On phones the row sits higher, with the project's text under it, and bends less so pictures stay readable. */
+const PHONE = { drop: -0.095, bow: 0.3, shade: 0.35 };
 /** Placeholder artwork redraws at most this often. */
 const ART_INTERVAL = 1 / 40;
 
 const RIBBON = `
 uniform vec3 uView;
-uniform float uBend;
+uniform float uBend, uBow;
 
 /** Depth of the ribbon at a horizontal position. */
 float depthAt(float x) {
   float u = x / uView.x;
-  return uView.z * (0.15 * cos(6.2832 * (u + 0.2) / 0.98) + uBend * 1.5 * sin(u * 4.0));
+  return uView.z * uBow * (0.15 * cos(6.2832 * (u + 0.2) / 0.98) + uBend * 1.5 * sin(u * 4.0));
 }
 float twistAt(float x) {
   float u = x / uView.x;
-  return 0.1 * sin(u * 4.2 + 0.6) + uBend * 2.2 * sin(u * 3.0 + 0.8);
+  return uBow * (0.1 * sin(u * 4.2 + 0.6) + uBend * 2.2 * sin(u * 3.0 + 0.8));
 }
 `;
 
@@ -88,7 +90,7 @@ uniform sampler2D uImage, uLabel;
 uniform vec2 uPixels, uFit;
 uniform vec4 uSlot;
 uniform vec3 uAccent, uPaper;
-uniform float uIntro, uOpen, uReflect, uRadius, uSlotRadius, uZoom, uShift, uDim, uIsOpen;
+uniform float uIntro, uOpen, uReflect, uRadius, uSlotRadius, uZoom, uShift, uDim, uIsOpen, uShade;
 
 float box(vec2 point, vec2 halfSize, float radius) {
   vec2 q = abs(point) - halfSize + radius;
@@ -108,9 +110,9 @@ void main() {
   float slot = cover(box((inside - 0.5) * slotSize * uPixels, slotSize * uPixels * 0.5, uSlotRadius));
 
   float gallery = 1.0 - uOpen;
-  float light = mix(1.0, clamp(0.72 + vDepth * 1.9, 0.38, 1.0), gallery);
+  float light = mix(1.0, clamp(0.72 + vDepth * 1.9, 0.38, 1.0), gallery * uShade);
   picture *= light;
-  picture *= mix(1.0, 0.3 + 0.7 * smoothstep(0.0, 0.42, vUv.y), gallery);
+  picture *= mix(1.0, 0.3 + 0.7 * smoothstep(0.0, 0.42, vUv.y), gallery * uShade);
   vec4 label = texture(uLabel, vec2(vUv.x, 1.0 - vUv.y));
   picture = mix(picture, label.rgb / max(label.a, 0.001), label.a * (1.0 - uReflect) * smoothstep(0.7, 1.0, uIntro) * smoothstep(0.25, 0.0, uOpen));
 
@@ -160,6 +162,8 @@ type Cover = {
   aspect: number;
   /** Eased picture zoom, so hover never snaps. */
   zoom: number;
+  /** Whether a video has drawn its first frame. */
+  drawn: boolean;
 };
 
 /** A row of pictures on one bending ribbon. Each can flatten out into a page. */
@@ -215,7 +219,7 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     gl.generateMipmap(gl.TEXTURE_2D);
   };
 
-  const covers: Cover[] = projects.map(() => ({ texture: createTexture([40, 40, 37, 255]), source: null, aspect: 1.5, zoom: 0.9 }));
+  const covers: Cover[] = projects.map(() => ({ texture: createTexture([40, 40, 37, 255]), source: null, aspect: 1.5, zoom: 0.96, drawn: false }));
   const labels = projects.map(() => createTexture([0, 0, 0, 0]));
 
   const loadCover = (index: number) => {
@@ -230,9 +234,8 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
       upload(cover.texture, art);
     } else if (isVideo(src)) {
       const video = document.createElement("video");
-      Object.assign(video, { src, muted: true, loop: true, playsInline: true });
+      Object.assign(video, { src, muted: true, loop: true, playsInline: true, preload: "auto" });
       cover.source = video;
-      video.play().catch(() => {});
     } else {
       const image = new Image();
       cover.source = image;
@@ -244,14 +247,30 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     }
   };
 
+  const drawVideo = (cover: Cover, video: HTMLVideoElement) => {
+    if (video.readyState < 2) return;
+    cover.aspect = video.videoWidth / video.videoHeight;
+    cover.drawn = true;
+    upload(cover.texture, video);
+  };
+
+  /** Plays only the video in focus. The others wait on their first or last frame. */
+  const playOnly = (focus: number) => {
+    covers.forEach((cover, index) => {
+      const { source } = cover;
+      if (!(source instanceof HTMLVideoElement)) return;
+      if (index !== focus) source.pause();
+      else if (source.paused) source.play().catch(() => {});
+      if (!cover.drawn) drawVideo(cover, source);
+    });
+  };
+
   /** Keeps videos and placeholder artwork moving. Only the panel in focus redraws. */
   let artAt = 0;
   const animateCover = (index: number, time: number) => {
     const { source, texture } = covers[index];
     if (source instanceof HTMLVideoElement) {
-      if (source.readyState < 2) return;
-      covers[index].aspect = source.videoWidth / source.videoHeight;
-      upload(texture, source);
+      drawVideo(covers[index], source);
     } else if (source instanceof HTMLCanvasElement && time - artAt > ART_INTERVAL) {
       const ctx = source.getContext("2d");
       if (!ctx) return;
@@ -261,7 +280,7 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     }
   };
 
-  const layout = { width: 1, height: 1, distance: 1, panelWidth: 1, panelHeight: 1, pitch: 1, start: 0, travel: 1 };
+  const layout = { width: 1, height: 1, distance: 1, panelWidth: 1, panelHeight: 1, pitch: 1, start: 0, travel: 1, drop: DROP, bow: 1, shade: 1 };
 
   const drawLabels = () => {
     const dpr = Math.min(window.devicePixelRatio, 2);
@@ -280,7 +299,8 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
       ctx.font = `600 ${size}px ${family}`;
       ctx.letterSpacing = `${-size * 0.05}px`;
       ctx.textBaseline = "alphabetic";
-      ctx.fillText(title, inset, panelHeight - inset - size * 0.1);
+      // On phones the name stands under the row instead.
+      if (layout.bow === 1) ctx.fillText(title, inset, panelHeight - inset - size * 0.1);
       const radius = size * 0.62;
       const x = panelWidth - inset - radius;
       const y = panelHeight - inset - radius * 0.72;
@@ -310,8 +330,8 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     fitCanvas(canvas, 2);
     const { clientWidth: width, clientHeight: height } = canvas;
     const narrow = width < 640;
-    const panelWidth = narrow ? width * 0.78 : Math.min(width * 0.45, height * 0.72);
-    const panelHeight = narrow ? Math.min(height * 0.48, panelWidth * 1.3) : panelWidth / 1.55;
+    const panelWidth = narrow ? width * 0.848 : Math.min(width * 0.45, height * 0.72);
+    const panelHeight = narrow ? panelWidth / 1.5 : panelWidth / 1.55;
     const pitch = panelWidth + Math.max(12, width * 0.011);
     const start = -width / 2 + width * (narrow ? 0.076 : 0.098) + panelWidth / 2;
     Object.assign(layout, {
@@ -323,11 +343,12 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
       pitch,
       start,
       travel: Math.max((projects.length - 1) * pitch + start * 2, 1),
+      ...(narrow ? PHONE : { drop: DROP, bow: 1, shade: 1 }),
     });
     drawLabels();
   };
 
-  const centerY = () => -layout.height * DROP;
+  const centerY = () => -layout.height * layout.drop;
   const panelX = (index: number) => layout.start + index * layout.pitch - layout.travel * state.progress;
 
   const accent = toRgb(colors.vermilion);
@@ -342,7 +363,10 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     const { sheet, slot, open, openIndex, intro, progress } = state;
     const count = projects.length;
     const focus = openIndex >= 0 && open > 0 ? openIndex : state.hover >= 0 ? state.hover : Math.round(progress * (count - 1));
-    if (intro > 0 && loaded > focus) animateCover(focus, artTime());
+    // Once a project is fully open, its page shows the picture instead.
+    const moving = intro > 0 && open < 1 && loaded > focus;
+    playOnly(moving ? focus : -1);
+    if (moving) animateCover(focus, artTime());
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
@@ -366,6 +390,8 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     gl.bindVertexArray(mesh);
     gl.uniform3f(uniform("uView"), width, height, distance);
     gl.uniform1f(uniform("uBend"), state.bend * (1 - open));
+    gl.uniform1f(uniform("uBow"), layout.bow);
+    gl.uniform1f(uniform("uShade"), layout.shade);
     gl.uniform1f(uniform("uFloor"), floorY);
     gl.uniform2f(uniform("uSize"), panelWidth, panelHeight);
     gl.uniform3f(uniform("uAccent"), ...accent);
@@ -407,7 +433,7 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
 
       const cover = covers[index];
       const ratio = ((x1 - x0) * w) / ((y1 - y0) * h) / cover.aspect;
-      if (!reflect) cover.zoom += ((state.hover === index ? 0.84 : 0.92) - cover.zoom) * 0.08;
+      if (!reflect) cover.zoom += ((state.hover === index ? 0.92 : 0.98) - cover.zoom) * 0.08;
 
       gl.uniform2f(uniform("uCenter"), x, centerY());
       gl.uniform4f(uniform("uDash"), dashX, 0, DASH.width, DASH.height);
@@ -443,7 +469,7 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
     if (state.intro < 1 || state.open > 0) return -1;
     const x = pointX - width / 2;
     const y = height / 2 - pointY;
-    const scale = (at: number) => 1 / (1 - 0.15 * Math.cos((6.2832 * (at / width + 0.2)) / 0.98));
+    const scale = (at: number) => 1 / (1 - 0.15 * layout.bow * Math.cos((6.2832 * (at / width + 0.2)) / 0.98));
     return projects.findIndex((_, index) => {
       const left = panelX(index) - panelWidth / 2;
       const right = left + panelWidth;
@@ -451,6 +477,12 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
       const zoom = scale(x);
       return Math.abs(y - centerY() * zoom) < (panelHeight / 2) * zoom;
     });
+  };
+
+  /** The video on a panel, to keep it in step with the one on the project page. */
+  const videoOf = (index: number) => {
+    const source = covers[index]?.source;
+    return source instanceof HTMLVideoElement ? source : null;
   };
 
   const dispose = () => {
@@ -462,7 +494,7 @@ export function createGallery(canvas: HTMLCanvasElement, projects: Project[]) {
   };
 
   resize();
-  return { state, layout, render, resize, hit, dispose };
+  return { state, layout, render, resize, hit, videoOf, rest: () => playOnly(-1), dispose };
 }
 
 export type Gallery = NonNullable<ReturnType<typeof createGallery>>;

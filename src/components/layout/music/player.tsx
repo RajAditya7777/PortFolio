@@ -18,6 +18,8 @@ export function MusicPlayer() {
   const notch = useRef<HTMLDivElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const closing = useRef(0);
+  /** Until it first opens there is nothing to close, so nothing may animate. */
+  const opened = useRef(false);
   const track = tracks[index];
 
   const closeAfter = (delay: number) => {
@@ -54,6 +56,12 @@ export function MusicPlayer() {
 
   useGSAP(
     () => {
+      if (!open && !opened.current) {
+        gsap.set(notch.current, { scaleX: 0.24, scaleY: 0, autoAlpha: 0 });
+        gsap.set("[data-part]", { y: -14, autoAlpha: 0 });
+        return;
+      }
+      opened.current = true;
       const still = window.matchMedia(MOTION_REDUCED).matches;
       gsap.to(notch.current, {
         scaleX: open ? 1 : 0.24,

@@ -1,6 +1,8 @@
-import type { Ref } from "react";
+import { useId, type Ref } from "react";
 import type { Project } from "@/config/projects";
 import { ProjectPicture } from "./project-picture";
+import { ProjectStory } from "./project-story";
+import { ScrollHint } from "./scroll-hint";
 
 type ProjectPageProps = {
   project: Project;
@@ -12,27 +14,26 @@ type ProjectPageProps = {
   onNext: () => void;
 };
 
-const pill = "grid h-10 place-items-center rounded-full border-2 border-ink px-4 text-sm font-semibold tracking-[-0.03em]";
-
-function Button({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className={`${pill} transition-colors duration-200 hover:bg-ink hover:text-bone`}>
-      {children}
-    </a>
-  );
-}
+const LINKS = [
+  { key: "live", label: "Live site" },
+  { key: "video", label: "Video" },
+  { key: "code", label: "GitHub" },
+] as const;
 
 /**
- * The sheet a gallery panel flattens into. WebGL draws the paper and cover while it moves;
- * [data-paper] and [data-slot] then take over in exactly the same place.
+ * The sheet a project opens into: its name, facts and links stay on the left while the story scrolls.
+ * On the home page WebGL draws the paper and cover while they move; [data-paper] and [data-slot]
+ * then take over in exactly the same place.
  */
 export function ProjectPage({ project, index, next, nextIndex, dialogRef, onClose, onNext }: ProjectPageProps) {
-  const { title, summary, year, role, stack, live, source, cover, images } = project;
+  const { title, summary, year, role, links, cover, images } = project;
+  const titleId = useId();
+  const shownLinks = LINKS.flatMap(({ key, label }) => (links[key] ? [{ label, href: links[key] }] : []));
 
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="project-title"
+      aria-labelledby={titleId}
       className="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-ink backdrop:bg-transparent"
       onCancel={(event) => {
         event.preventDefault();
@@ -52,7 +53,7 @@ export function ProjectPage({ project, index, next, nextIndex, dialogRef, onClos
             <div className="sm:sticky sm:top-[3vw] sm:h-[calc(94.8svh-6vw)]">
               <div className="flex h-full flex-col">
                 <h2
-                  id="project-title"
+                  id={titleId}
                   data-detail
                   className="text-[13vw] leading-[0.88] font-semibold tracking-[-0.06em] text-balance sm:text-[length:min(5.6vw,11svh)]"
                 >
@@ -61,10 +62,22 @@ export function ProjectPage({ project, index, next, nextIndex, dialogRef, onClos
                 <p data-detail className="mt-6 max-w-[34ch] text-lg leading-snug font-medium tracking-[-0.03em] text-pretty sm:mt-[2vw] sm:text-[length:max(1.05rem,1.35vw)]">
                   {summary}
                 </p>
-                {(live || source) && (
-                  <div data-detail className="mt-6 flex gap-1.5">
-                    {live && <Button href={live}>Visit site</Button>}
-                    {source && <Button href={source}>View code</Button>}
+                {shownLinks.length > 0 && (
+                  <div data-detail className="mt-6 flex flex-wrap gap-1.5 sm:mt-[1.8vw]">
+                    {shownLinks.map(({ label, href }, position) => (
+                      <a
+                        key={label}
+                        href={href}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`flex h-11 items-center gap-1.5 rounded-full border-2 px-4 text-sm font-semibold tracking-[-0.03em] transition-colors duration-200 ${position ? "border-ink hover:bg-ink hover:text-bone" : "border-vermilion bg-vermilion hover:border-ink hover:bg-ink hover:text-bone"}`}
+                      >
+                        {label}
+                        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <path d="M6 18 18 6M8 6h10v10" />
+                        </svg>
+                      </a>
+                    ))}
                   </div>
                 )}
                 <dl data-detail className="my-8 grid grid-cols-[5rem_1fr] gap-y-2 text-base leading-snug font-medium tracking-[-0.025em] sm:mt-auto sm:mb-0">
@@ -72,8 +85,6 @@ export function ProjectPage({ project, index, next, nextIndex, dialogRef, onClos
                   <dd>{year}</dd>
                   <dt className="text-stone">Role</dt>
                   <dd>{role}</dd>
-                  <dt className="text-stone">Built with</dt>
-                  <dd>{stack.join(", ")}</dd>
                 </dl>
               </div>
             </div>
@@ -83,6 +94,8 @@ export function ProjectPage({ project, index, next, nextIndex, dialogRef, onClos
                 <ProjectPicture key={project.slug} picture={cover} project={index} image="cover" />
               </div>
               <div data-more>
+                <ProjectStory project={project} />
+                <div className="mt-14 sm:mt-[5.5vw]" />
                 {images.map((picture, position) => (
                   <div key={`${project.slug}-${position}`} className="relative mt-3 aspect-3/2 overflow-hidden rounded-[10px] sm:mt-[1.2vw]">
                     <ProjectPicture picture={picture} project={index} image={position} />
@@ -107,12 +120,13 @@ export function ProjectPage({ project, index, next, nextIndex, dialogRef, onClos
           </div>
         </div>
 
+        <ScrollHint />
         <button
           type="button"
           data-detail
           aria-label="Close project"
           onClick={onClose}
-          className="group absolute top-3 right-3 grid size-12 cursor-pointer place-items-center rounded-full bg-ink text-bone transition-colors duration-200 hover:bg-vermilion hover:text-ink sm:top-[1.2vw] sm:right-[1.2vw]"
+          className="group absolute top-3 right-3 grid size-12 cursor-pointer place-items-center rounded-full bg-ink text-bone ring-2 ring-bone transition-colors duration-200 hover:bg-vermilion hover:text-ink sm:top-[1.2vw] sm:right-[1.2vw]"
         >
           <svg viewBox="0 0 24 24" className="size-5 transition-transform duration-500 ease-out-expo group-hover:rotate-90" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
             <path d="M5 5l14 14M19 5 5 19" />

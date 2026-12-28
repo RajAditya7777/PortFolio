@@ -1,7 +1,5 @@
 import { createSnake } from "@/components/canvas/snake";
-import { site } from "@/config/site";
 import { colors } from "./colors";
-import { getReel } from "./reel";
 
 export type Program = "game" | "terminal" | "website";
 
@@ -153,10 +151,8 @@ const PROGRAMS: Record<Program, () => Drawing> = {
   website: createWebsite,
 };
 
-/** What a device shows: its own program, or the showreel on every device once there is one. */
+/** What a device shows: its own program. */
 export function getScreen(program: Program) {
-  if (site.showreel.src) return getReel();
-
   const { canvas, draw } = PROGRAMS[program]();
   let startedAt = 0;
   let lastDraw = -Infinity;

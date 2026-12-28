@@ -1,19 +1,22 @@
 "use client";
 
-import Lenis from "lenis";
 import { useLenis } from "lenis/react";
 import { useEffect, useRef, useState } from "react";
+import { SiteLink } from "@/components/layout/page-turn";
+import { ProjectPage } from "@/components/project/project-page";
+import { markOpen, showSwapped, slideToNext, useSheetScroll } from "@/components/project/sheet";
+import { useProjectRoute } from "@/components/project/use-project-route";
 import { useIntro } from "@/components/providers/intro-provider";
 import { SheetEdge } from "@/components/sheet-edge";
+import { history } from "@/config/history";
 import type { Project } from "@/config/projects";
+import { site } from "@/config/site";
 import { useInView } from "@/hooks/use-in-view";
 import { createGallery, type Box, type Gallery } from "@/lib/gallery";
 import { gsap, MOTION_REDUCED, useGSAP } from "@/lib/gsap";
 import { write } from "@/lib/handwriting";
 import { scrollState } from "@/lib/scroll-state";
 import { STROKES, WorkHeading } from "./heading";
-import { ProjectPage } from "./project-page";
-import { useProjectRoute } from "./use-project-route";
 
 /** All in screen heights, counted from when the section fills the screen. */
 const DASHES_FROM = -0.2;
@@ -27,8 +30,7 @@ const REST = 0.2;
 const DRAG_THRESHOLD = 6;
 
 const reduced = () => window.matchMedia(MOTION_REDUCED).matches;
-/** Lets the header step aside while a project page covers the screen. */
-const markOpen = (open: boolean) => document.documentElement.toggleAttribute("data-project-open", open);
+const ROUTE = { path: "/", base: "/projects/", title: site.title };
 const toBox = ({ left, top, width, height }: DOMRect): Box => ({ left, top, width, height });
 
 /**
@@ -41,6 +43,7 @@ export function Projects({ projects }: { projects: Project[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const gallery = useRef<Gallery | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const opening = useRef<gsap.core.Timeline | null>(null);
   const morph = useRef<gsap.core.Timeline | null>(null);
   const isPageOpen = useRef(false);
@@ -48,7 +51,7 @@ export function Projects({ projects }: { projects: Project[] }) {
   const inView = useInView(section);
   const lenis = useLenis();
   const { revealed } = useIntro();
-  const route = useProjectRoute(projects);
+  const route = useProjectRoute(projects, ROUTE);
   const [ready, setReady] = useState(false);
   const [current, setCurrent] = useState(0);
   // Stays on the last project while its page closes.
@@ -86,6 +89,7 @@ export function Projects({ projects }: { projects: Project[] }) {
       resize.disconnect();
       created?.dispose();
       gallery.current = null;
+      setReady(false);
       morph.current?.kill();
       markOpen(false);
     };
@@ -127,10 +131,15 @@ export function Projects({ projects }: { projects: Project[] }) {
         opening.current?.timeScale(isOpen ? 1 : 2.2)[isOpen ? "play" : "reverse"]();
         if (still) opening.current?.progress(isOpen ? 1 : 0);
       }
+      // Panels also move under a mouse that is standing still.
+      if (pointer.current) state.hover = scene.hit(pointer.current.x, pointer.current.y);
       scene.render();
     };
     gsap.ticker.add(update);
-    return () => gsap.ticker.remove(update);
+    return () => {
+      gsap.ticker.remove(update);
+      scene.rest();
+    };
   }, [ready, inView, count]);
 
   // Dragging, sideways wheels and clicks on the row.
@@ -153,7 +162,10 @@ export function Projects({ projects }: { projects: Project[] }) {
     };
     const onMove = (event: PointerEvent) => {
       if (!drag) {
-        scene.state.hover = event.pointerType === "mouse" && !onControl(event) ? point(event) : -1;
+        const bounds = root.getBoundingClientRect();
+        const over = event.pointerType === "mouse" && !onControl(event);
+        pointer.current = over ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top } : null;
+        scene.state.hover = over ? point(event) : -1;
         root.style.cursor = scene.state.hover >= 0 ? "pointer" : "";
         return;
       }
@@ -175,6 +187,7 @@ export function Projects({ projects }: { projects: Project[] }) {
       drag = null;
     };
     const onLeave = () => {
+      pointer.current = null;
       scene.state.hover = -1;
     };
     const onWheel = (event: WheelEvent) => {
@@ -229,11 +242,16 @@ export function Projects({ projects }: { projects: Project[] }) {
     page.querySelector("[data-scroller]")?.scrollTo(0, 0);
     measure();
 
+    // The page's video goes on from where the panel's was.
+    const [video, panelVideo] = [page.querySelector<HTMLVideoElement>("[data-slot] video"), scene?.videoOf(index)];
+    if (video && panelVideo) video.currentTime = panelVideo.currentTime;
+
     const timeline = (morph.current = gsap.timeline());
     const instant = !scene || jump || reduced();
     if (scene) {
       scene.state.openIndex = index;
       scene.state.hover = -1;
+      pointer.current = null;
       timeline.fromTo(scene.state, { open: scene.state.open }, { open: 1, duration: instant ? 0 : 1.05, ease: "expo.inOut" }, 0);
     }
     timeline
@@ -261,6 +279,8 @@ export function Projects({ projects }: { projects: Project[] }) {
     morph.current?.kill();
     // The browser may have closed the dialog already, leaving nothing to measure.
     if (page.open) measure();
+    const [video, panelVideo] = [page.querySelector<HTMLVideoElement>("[data-slot] video"), scene?.videoOf(scene.state.openIndex)];
+    if (video && panelVideo) panelVideo.currentTime = video.currentTime;
     const timeline = (morph.current = gsap.timeline({ onComplete: finish }));
     if (!scene || reduced()) {
       if (scene) scene.state.open = 0;
@@ -274,22 +294,9 @@ export function Projects({ projects }: { projects: Project[] }) {
       .to(select("[data-chrome]"), { autoAlpha: 1, duration: 0.5 }, 0.7);
   };
 
-  /** The next cover slides up into the cover's place, then the page changes underneath it. */
   const showNext = () => {
-    const page = dialog.current;
-    if (!page) return;
-    const select = gsap.utils.selector(page);
-    const [cover] = select("[data-next]");
-    const scroller = page.querySelector("[data-scroller]");
-    const [sheet] = select("[data-sheet]");
-    const [slot] = select("[data-slot]");
-    if (!scroller || morph.current?.isActive()) return;
-    const slotTop = slot.getBoundingClientRect().top - sheet.getBoundingClientRect().top + scroller.scrollTop;
-    const distance = cover.getBoundingClientRect().top - sheet.getBoundingClientRect().top - slotTop;
-    morph.current = gsap
-      .timeline({ onComplete: () => route.swap(next) })
-      .to(select("[data-detail]:not(button), [data-more], [data-slot]"), { autoAlpha: 0, duration: 0.35 }, 0)
-      .to(cover, { y: -distance, duration: reduced() ? 0 : 0.95, ease: "expo.inOut" }, 0);
+    if (!dialog.current || morph.current?.isActive()) return;
+    morph.current = slideToNext(dialog.current, () => route.swap(next));
   };
 
   const isOpenRoute = route.index >= 0;
@@ -308,39 +315,23 @@ export function Projects({ projects }: { projects: Project[] }) {
       return;
     }
     if (before === route.index) return;
-    // Another project in the same page: its cover is already in place.
-    const select = gsap.utils.selector(page);
-    page.querySelector("[data-scroller]")?.scrollTo(0, 0);
+    // Another project in the same page.
     lenis.start();
     lenis.scrollTo(scrollFor(route.index), { immediate: true, force: true });
     lenis.stop();
     if (gallery.current) gallery.current.state.openIndex = route.index;
-    morph.current = gsap
-      .timeline()
-      .set(select("[data-slot]"), { autoAlpha: 1 }, 0)
-      .set(select("[data-next]"), { y: 0 }, 0)
-      .fromTo(select("[data-detail]:not(button)"), { autoAlpha: 0, y: 46 }, { autoAlpha: 1, y: 0, duration: 1, stagger: 0.07, ease: "expo.out" }, 0.05)
-      .fromTo(select("[data-more]"), { autoAlpha: 0, y: 90 }, { autoAlpha: 1, y: 0, duration: 1, ease: "expo.out" }, 0.05);
+    morph.current = showSwapped(page);
     // Runs only when the address or the scene changes; the helpers read live values.
   }, [route.index, ready, lenis]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Smooth scrolling inside the page, and a sheet that follows window resizes.
+  useSheetScroll(dialog, isOpenRoute && ready);
+
+  // The drawn sheet follows window resizes.
   useEffect(() => {
     if (!isOpenRoute || !ready) return;
-    const page = dialog.current;
-    const wrapper = page?.querySelector<HTMLElement>("[data-scroller]");
-    const content = page?.querySelector<HTMLElement>("[data-content]");
-    if (!wrapper || !content) return;
-    const inner = new Lenis({ wrapper, content, autoRaf: false, lerp: 0.1 });
-    const update = (time: number) => inner.raf(time * 1000);
-    gsap.ticker.add(update);
     window.addEventListener("resize", measure);
-    return () => {
-      gsap.ticker.remove(update);
-      window.removeEventListener("resize", measure);
-      inner.destroy();
-    };
-  }, [isOpenRoute, ready, shown]);
+    return () => window.removeEventListener("resize", measure);
+  }, [isOpenRoute, ready]);
 
   return (
     <section
@@ -361,9 +352,29 @@ export function Projects({ projects }: { projects: Project[] }) {
           <WorkHeading />
         </div>
 
+        {/* Phones: the project in view, in words. Wide screens print its name on the panel. */}
+        <div data-chrome className="pointer-events-none absolute inset-x-[7.6vw] top-[calc(40.5svh+31vw)] sm:hidden">
+          <div data-controls>
+            <div key={current} className="motion-safe:animate-rise">
+              <h3 className="text-[min(11vw,6svh)] leading-none font-semibold tracking-[-0.055em]">{projects[current].title}</h3>
+              <p className="mt-2.5 text-base leading-snug font-medium tracking-[-0.025em] text-pretty text-bone/70">{projects[current].summary}</p>
+              <button
+                type="button"
+                onClick={() => route.open(current)}
+                className="pointer-events-auto mt-4 flex h-11 cursor-pointer items-center gap-1.5 rounded-full border-2 border-bone px-4 text-sm font-semibold tracking-[-0.03em] active:bg-bone active:text-ink"
+              >
+                Open project
+                <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M6 18 18 6M8 6h10v10" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div data-chrome className="absolute inset-x-[7.6vw] bottom-[4svh] sm:inset-x-[9.8vw]">
           <div data-controls className="flex items-center justify-between">
-            <p aria-hidden className="hidden text-base font-semibold tracking-[-0.03em] tabular-nums sm:block sm:w-60">
+            <p aria-hidden className="hidden text-base font-semibold tracking-[-0.03em] tabular-nums sm:block sm:w-72">
               {current + 1} / {count}
             </p>
             <div className="flex">
@@ -382,7 +393,7 @@ export function Projects({ projects }: { projects: Project[] }) {
                 </button>
               ))}
             </div>
-            <div className="flex justify-end gap-1.5 sm:w-60">
+            <div className="flex justify-end gap-1.5 sm:w-72">
               <a
                 href="#contact"
                 aria-label="Skip projects and go to contact"
@@ -401,10 +412,17 @@ export function Projects({ projects }: { projects: Project[] }) {
                   event.preventDefault();
                   route.open(current);
                 }}
-                className="flex h-10 items-center rounded-full border-2 border-bone px-4 text-sm font-semibold tracking-[-0.04em] whitespace-nowrap uppercase transition-colors duration-200 hover:border-vermilion hover:bg-vermilion hover:text-ink"
+                className="sr-only rounded-full border-2 border-bone text-sm font-semibold tracking-[-0.04em] whitespace-nowrap uppercase focus-visible:not-sr-only focus-visible:flex focus-visible:h-10 focus-visible:items-center focus-visible:px-4"
               >
-                Open<span className="hidden sm:inline">&nbsp;project</span>
+                Open
               </a>
+              <SiteLink
+                href={history.path}
+                aria-label="View all projects"
+                className="flex h-10 items-center rounded-full bg-vermilion px-4 text-sm font-semibold tracking-[-0.04em] whitespace-nowrap text-ink uppercase transition-colors duration-200 hover:bg-bone"
+              >
+                View all<span className="hidden sm:inline">&nbsp;projects</span>
+              </SiteLink>
             </div>
           </div>
         </div>

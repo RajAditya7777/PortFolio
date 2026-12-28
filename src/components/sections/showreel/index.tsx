@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useInView } from "@/hooks/use-in-view";
 import { gsap } from "@/lib/gsap";
+import { music } from "@/lib/music";
 import { getReel } from "@/lib/reel";
 import { EDGE_TILT, scrollState } from "@/lib/scroll-state";
 import { bindFullscreenTriangle, createProgram, fitCanvas } from "@/lib/webgl";
+import { frameBox, getFrame } from "./frame";
+import { PlayButton } from "./play-button";
+import { Player, type Place } from "./player";
+
+/** The film starts once this much of the section has come into view. */
+const START_AT = 0.4;
+const INK = [14, 14, 12, 255];
 
 const VERTEX = `
 attribute vec2 position;
@@ -61,7 +69,25 @@ void main() {
 export function Showreel() {
   const section = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  /** The page holds its picture still while the film is open on top of it. */
+  const held = useRef(false);
+  const [open, setOpen] = useState(false);
+  /** The site's own music steps aside for the film's soundtrack, then comes back. */
+  const resumeMusic = useRef(false);
   const inView = useInView(section);
+
+  const getPlace = useCallback((): Place => {
+    const { clientWidth, clientHeight } = canvas.current!;
+    const box = frameBox(clientWidth, clientHeight);
+    const { top, bottom } = section.current!.getBoundingClientRect();
+    const hiddenAbove = Math.max(0, top - box.top);
+    const hiddenBelow = Math.max(0, box.top + box.height - bottom);
+    return { box, clip: `inset(${hiddenAbove}px 0px ${hiddenBelow}px 0px round 0px)` };
+  }, []);
+
+  // Starts loading with the page, so the film is ready by the time you reach it.
+  useEffect(() => void getReel(), []);
 
   useEffect(() => {
     const element = canvas.current;
@@ -85,6 +111,8 @@ export function Showreel() {
       [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     ])
       gl.texParameteri(gl.TEXTURE_2D, key, value);
+    // The film's own dark background, until its first frame is here.
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(INK));
 
     const resize = () => {
       fitCanvas(element, 1.5);
@@ -95,12 +123,14 @@ export function Showreel() {
     window.addEventListener("resize", resize);
 
     const draw = () => {
+      if (held.current) return;
       const { clientWidth, clientHeight } = element;
       const { top, bottom } = opening.getBoundingClientRect();
-      const narrow = clientWidth < 640;
-      const frame = narrow ? [0.05, 0.2, 0.95, 0.8] : [0.105, 0.068, 0.865, 0.947];
+      const frame = getFrame(clientWidth);
 
-      if (reel.update()) {
+      const visible = (Math.min(bottom, clientHeight) - Math.max(top, 0)) / clientHeight;
+      if (visible > START_AT) reel.play(true);
+      if (reel.ready()) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, reel.element);
       }
       const { width, height } = reel.size();
@@ -117,6 +147,7 @@ export function Showreel() {
 
     return () => {
       gsap.ticker.remove(draw);
+      reel.play(false);
       window.removeEventListener("resize", resize);
       // Fixed to the screen, so a leftover frame would cover the rest of the page.
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -126,13 +157,33 @@ export function Showreel() {
   }, [inView]);
 
   return (
-    <section ref={section} id="showreel" aria-label="Showreel" className="h-lvh">
+    <section ref={section} id="showreel" aria-label="Showreel" className="relative h-lvh">
       <canvas
         ref={canvas}
         role="img"
         aria-label="Showreel"
         className="pointer-events-none fixed inset-x-0 top-0 z-10 h-lvh w-full"
       />
+      <PlayButton
+        buttonRef={button}
+        onPlay={() => {
+          held.current = true;
+          resumeMusic.current = music.get().playing;
+          if (resumeMusic.current) music.pause();
+          setOpen(true);
+        }}
+      />
+      {open && (
+        <Player
+          getPlace={getPlace}
+          onClosing={() => (held.current = false)}
+          onClosed={() => {
+            setOpen(false);
+            if (resumeMusic.current) music.play();
+            button.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </section>
   );
 }

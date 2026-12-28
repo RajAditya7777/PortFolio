@@ -17,13 +17,13 @@ export const STROKES: Stroke[] = [
 
 export function StackHeading() {
   return (
-    <h2 id="stack-title" className="w-fit text-[length:min(24vw,8rem)] leading-[0.74] font-semibold tracking-[-0.062em] sm:text-[length:min(12.4vw,24svh)]">
+    <h2 id="stack-title" className="w-fit text-[length:min(18.4vw,8rem)] leading-[0.74] font-semibold tracking-[-0.062em] sm:text-[length:min(12.4vw,24svh)]">
       <span className="sr-only">Tech stack</span>
-      <span aria-hidden className="block">
+      <span aria-hidden className="flex items-baseline sm:block">
         <span data-tech className="block w-fit origin-bottom-left">
           Tech
         </span>
-        <Script strokes={STROKES} width={900} className="mt-[0.06em] ml-[0.14em] h-[0.84em]" />
+        <Script strokes={STROKES} width={900} className="ml-[0.06em] h-[0.84em] sm:mt-[0.06em] sm:ml-[0.14em]" />
       </span>
     </h2>
   );

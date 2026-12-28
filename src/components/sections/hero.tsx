@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { useIntro } from "@/components/providers/intro-provider";
 import { site } from "@/config/site";
+import { useVisit } from "@/hooks/use-visit";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 import { ScrollButton } from "./scroll-button";
 import { WaveMark } from "./wave-mark";
@@ -17,6 +18,7 @@ const WRITE_DURATION = 1.3;
 
 export function Hero() {
   const { revealed, markSceneReady } = useIntro();
+  const visit = useVisit();
   const section = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -69,7 +71,7 @@ export function Hero() {
   );
 
   return (
-    <section ref={section} id="top" className="relative h-svh min-h-[34rem]">
+    <section ref={section} className="relative h-svh min-h-[34rem]">
       <div className="px-[7.6vw] pt-[max(7.5rem,17.5svh)] landscape:pt-[max(5.5rem,12svh)] [perspective:1100px]">
         <div data-pointer className="[transform-style:preserve-3d]">
           <div data-name className="mx-auto w-fit">
@@ -87,7 +89,7 @@ export function Hero() {
         <ScrollButton />
       </div>
       <div aria-hidden className="pointer-events-none absolute inset-0 z-[35]">
-        <ConsoleScene onReady={markSceneReady} />
+        <ConsoleScene key={visit} onReady={markSceneReady} />
       </div>
     </section>
   );

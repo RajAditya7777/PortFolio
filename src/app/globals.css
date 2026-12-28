@@ -14,6 +14,27 @@
 
   --animate-drop: drop 1.8s var(--ease-out-expo) infinite;
 
+  --animate-flow: flow 3.4s linear infinite;
+
+  --animate-rise: rise 0.7s var(--ease-out-expo);
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+
+  /* A short dash runs along a line drawn with pathLength 1. */
+  @keyframes flow {
+    from {
+      stroke-dashoffset: 0.14;
+    }
+    to {
+      stroke-dashoffset: -1.6;
+    }
+  }
+
   /* One arrow falls out of the bottom while its twin follows it in from the top. */
   @keyframes drop {
     0%,

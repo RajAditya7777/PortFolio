@@ -48,7 +48,7 @@ function ArrowButton({ label, flip, onClick, children }: ArrowButtonProps) {
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="group relative grid h-14 w-20 cursor-pointer place-items-center overflow-hidden rounded-full border-2 border-current transition-colors duration-200 hover:bg-ink hover:text-bone active:bg-vermilion active:text-ink"
+      className="group relative grid h-14 w-14 cursor-pointer sm:w-20 place-items-center overflow-hidden rounded-full border-2 border-current transition-colors duration-200 hover:bg-ink hover:text-bone active:bg-vermilion active:text-ink"
     >
       {children}
       <svg
@@ -154,9 +154,8 @@ export function TechStack({ items }: { items: Tech[] }) {
   return (
     <section
       ref={section}
-     
       aria-labelledby="stack-title"
-      className="isolate overflow-x-clip px-[7.6vw] [--card:50vw] sm:flex sm:h-svh sm:min-h-[36rem] sm:items-center sm:px-[9.8vw] sm:[--card:min(19.5vw,37svh)]"
+      className="isolate flex h-svh max-h-[54rem] min-h-[34rem] flex-col overflow-x-clip px-[7.6vw] pt-24 pb-8 [--card:min(50vw,25svh)] sm:h-svh sm:max-h-none sm:flex-row sm:py-0 sm:min-h-[36rem] sm:items-center sm:px-[9.8vw] sm:[--card:min(19.5vw,37svh)]"
     >
       <svg className="absolute size-0" aria-hidden>
         {items.map(({ name, logo }, index) => (
@@ -166,11 +165,11 @@ export function TechStack({ items }: { items: Tech[] }) {
         ))}
       </svg>
 
-      <div className="relative z-10 sm:w-[36vw]">
+      <div className="contents sm:relative sm:z-10 sm:block sm:w-[36vw]">
         <StackHeading />
 
-        <div data-readout className="mt-10 sm:mt-[min(4.4vw,8svh)]">
-          <div aria-hidden className="relative h-[4.4rem] overflow-hidden sm:h-[min(5.4vw,10.5svh)]">
+        <div data-readout className="order-1 flex items-center justify-between gap-4 sm:mt-[min(4.4vw,8svh)] sm:block">
+          <div aria-hidden className="relative h-[4rem] flex-1 overflow-hidden sm:h-[min(5.4vw,10.5svh)]">
             {items.map(({ name, kind }, index) => (
               <div
                 key={name}
@@ -178,7 +177,7 @@ export function TechStack({ items }: { items: Tech[] }) {
                 className="absolute inset-0"
                 style={{ transform: line(slotOf(COLUMNS[CENTRE], index, 0, count)) }}
               >
-                <p className="text-[2.5rem] leading-none font-semibold tracking-[-0.05em] whitespace-nowrap sm:text-[length:min(3.3vw,6.4svh)]">
+                <p className="text-[2rem] leading-[1.1] sm:leading-none font-semibold tracking-[-0.05em] whitespace-nowrap sm:text-[length:min(3.3vw,6.4svh)]">
                   {name}
                 </p>
                 <p className="mt-1.5 text-base leading-tight font-medium tracking-[-0.02em] text-stone sm:text-[length:max(1rem,min(1.2vw,2.3svh))]">
@@ -190,7 +189,7 @@ export function TechStack({ items }: { items: Tech[] }) {
           <p aria-live={auto ? "off" : "polite"} className="sr-only">
             {items[current].name}, {items[current].kind}
           </p>
-          <div className="mt-5 flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:mt-5">
             <ArrowButton label="Previous technology" flip onClick={() => go(-1)} />
             <ArrowButton label="Next technology" onClick={() => go(1)}>
               {auto && inView && (
@@ -201,14 +200,14 @@ export function TechStack({ items }: { items: Tech[] }) {
                 />
               )}
             </ArrowButton>
-            <p aria-hidden className="ml-4 text-base font-semibold tracking-[-0.03em] tabular-nums">
+            <p aria-hidden className="ml-4 hidden text-base font-semibold tracking-[-0.03em] tabular-nums sm:block">
               {current + 1} <span className="text-stone">/ {count}</span>
             </p>
           </div>
         </div>
       </div>
 
-      <div aria-hidden className="pointer-events-none relative mt-10 h-[calc(var(--card)*3.05)] sm:mt-0 sm:h-full sm:flex-1">
+      <div aria-hidden className="pointer-events-none relative -mx-[7.6vw] mt-2 mb-4 min-h-0 flex-1 overflow-clip mask-y-from-92% mask-y-to-100% sm:mx-0 sm:my-0 sm:h-full sm:overflow-visible sm:mask-none">
         <div className="absolute top-1/2 left-1/2 sm:left-[56%]">
           {COLUMNS.map((column, columnIndex) => (
             <div key={columnIndex} data-layer className="absolute">
