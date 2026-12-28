@@ -187,7 +187,7 @@ export const projects: Project[] = [
     slug: "cognote",
     title: "Cognote",
     summary: "An AI tutor that teaches you from your own PDFs and shows the page behind every answer.",
-    year: "2025–26",
+    year: "2025–Present",
     role: "Design and full-stack development",
     homePlace: 1,
     shift: "I stopped trusting a model's word and started asking it for the page number.",
