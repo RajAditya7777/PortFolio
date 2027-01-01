@@ -6,6 +6,8 @@ Next.js, React, Tailwind CSS, GSAP, Lenis and Three.js.
 npm run dev
 ```
 
+Live at https://itsadyraj.github.io. Every push to `main` is built and published by `.github/workflows/deploy.yml`.
+
 ## Structure
 
 ```

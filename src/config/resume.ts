@@ -8,13 +8,13 @@ export const resume = {
   /** Clickable areas over the picture: [left, bottom, width, height] in PDF points. */
   links: [
     { label: "Email", href: "mailto:aditya.raj88005@gmail.com", area: [117.8, 744.4, 110.2, 10.5] },
-    { label: "Portfolio", href: "https://port-folio-4h9r.vercel.app/", area: [235.5, 744.4, 98.2, 10.5] },
+    { label: "Portfolio", href: "https://itsadyraj.github.io/", area: [235.5, 744.4, 69.0, 10.5] },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/aditya-raj-2630b6323/", area: [41.2, 730.9, 145.5, 10.5] },
     { label: "GitHub", href: "https://github.com/RajAditya7777", area: [193.5, 730.9, 104.2, 10.5] },
     { label: "LeetCode", href: "https://leetcode.com/u/adyraj7777/", area: [304.5, 730.9, 107.2, 10.5] },
     { label: "Cognote live product", href: "https://cognote-omega.vercel.app/", area: [135.8, 629.7, 51.0, 10.5] },
     { label: "Cognote on GitHub", href: "https://github.com/RajAditya7777/Cognote", area: [195.0, 629.7, 28.5, 10.5] },
-    { label: "Janus Pet video demo", href: "https://port-folio-4h9r.vercel.app/projects/janus/cover.mp4", area: [191.2, 525.4, 50.2, 10.5] },
+    { label: "Janus Pet video demo", href: "https://itsadyraj.github.io/projects/janus/cover.mp4", area: [191.2, 525.4, 50.2, 10.5] },
     { label: "Janus Pet on GitHub", href: "https://github.com/RajAditya7777/Janus", area: [249.8, 525.4, 28.5, 10.5] },
     { label: "Freight MCP live demo", href: "https://freight-mcp.vercel.app/", area: [255.0, 436.2, 43.5, 10.5] },
     { label: "Freight MCP on GitHub", href: "https://github.com/RajAditya7777/freight-mcp", area: [306.8, 436.2, 28.5, 10.5] },

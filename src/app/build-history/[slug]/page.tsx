@@ -3,9 +3,6 @@ import { notFound } from "next/navigation";
 import { BuildHistory } from "@/components/history";
 import { projects, projectTitle } from "@/config/projects";
 
-// Reached by typed or shared links; inside the site the page changes the address itself.
-export const instant = false;
-
 export function generateStaticParams() {
   return projects.map(({ slug }) => ({ slug }));
 }

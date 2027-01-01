@@ -4,9 +4,6 @@ import { Home } from "@/components/home";
 import { history } from "@/config/history";
 import { majorProjects, projects, projectTitle } from "@/config/projects";
 
-// Reached by typed or shared links; inside the site the gallery changes the address itself.
-export const instant = false;
-
 export function generateStaticParams() {
   return majorProjects.map(({ slug }) => ({ slug }));
 }
